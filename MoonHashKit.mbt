@@ -20,6 +20,15 @@ pub(all) struct ChunkFingerprint {
 } derive(Debug, Eq)
 
 ///|
+pub(all) struct ContentSummary {
+  bytes : Int
+  checksum8 : Int
+  hash32 : Int
+  chunks : Int
+  duplicate_pairs : Int
+} derive(Debug, Eq)
+
+///|
 pub fn normalize_byte(value : Int) -> Int {
   if value < 0 {
     0
@@ -269,4 +278,24 @@ pub fn duplicate_hash_count(chunks : Array[ChunkFingerprint]) -> Int {
     }
   }
   count
+}
+
+///|
+pub fn summarize_content(
+  bytes : Array[Int],
+  chunk_size? : Int = 4,
+) -> ContentSummary {
+  let chunks = chunk_fingerprints(bytes, chunk_size)
+  {
+    bytes: bytes.length(),
+    checksum8: checksum8_value(bytes),
+    hash32: polynomial_hash_value(bytes),
+    chunks: chunks.length(),
+    duplicate_pairs: duplicate_hash_count(chunks),
+  }
+}
+
+///|
+pub fn ContentSummary::to_json(self : ContentSummary) -> String {
+  "{\"bytes\":\{self.bytes},\"checksum8\":\{self.checksum8},\"hash32\":\{self.hash32},\"chunks\":\{self.chunks},\"duplicate_pairs\":\{self.duplicate_pairs}}"
 }

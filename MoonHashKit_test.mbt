@@ -71,3 +71,13 @@ test "duplicate hash helpers detect repeated chunks" {
     ),
   )
 }
+
+///|
+test "content summary combines checksum hash and chunks" {
+  let summary = @MoonHashKit.summarize_content([1, 2, 1, 2], chunk_size=2)
+  assert_eq(summary.bytes, 4)
+  assert_eq(summary.checksum8, 6)
+  assert_eq(summary.chunks, 2)
+  assert_eq(summary.duplicate_pairs, 1)
+  assert_true(summary.to_json().contains("\"checksum8\":6"))
+}
