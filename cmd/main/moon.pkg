@@ -1,0 +1,7 @@
+// import {
+//   "placeholder/MoonHashKit" @lib,
+// }
+
+options(
+  "is-main": true,
+)
