@@ -13,3 +13,17 @@ test "checksum8 uses deterministic byte sum" {
   assert_eq(result.bytes, 4)
   assert_true(result.to_json().contains("\"value\":5"))
 }
+
+///|
+test "polynomial hash is deterministic and configurable" {
+  let value = @MoonHashKit.polynomial_hash_value(
+    [1, 2, 3],
+    base=31,
+    modulo=1009,
+  )
+  let hash = @MoonHashKit.polynomial_hash([1, 2, 3], base=31, modulo=1009)
+  assert_eq(value, 1)
+  assert_eq(hash.value, value)
+  assert_eq(hash.algorithm, "poly32")
+  assert_true(hash.to_json().contains("\"algorithm\":\"poly32\""))
+}
