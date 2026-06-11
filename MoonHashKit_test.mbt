@@ -81,3 +81,12 @@ test "content summary combines checksum hash and chunks" {
   assert_eq(summary.duplicate_pairs, 1)
   assert_true(summary.to_json().contains("\"checksum8\":6"))
 }
+
+///|
+test "content comparison combines length checksum and hash" {
+  let same = @MoonHashKit.compare_content([1, 2, 3], [1, 2, 3])
+  let different = @MoonHashKit.compare_content([1, 2, 3], [1, 2, 4])
+  assert_true(same.is_probable_match())
+  assert_false(different.is_probable_match())
+  assert_true(different.same_length)
+}

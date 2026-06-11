@@ -29,6 +29,13 @@ pub(all) struct ContentSummary {
 } derive(Debug, Eq)
 
 ///|
+pub(all) struct CompareResult {
+  same_length : Bool
+  same_checksum : Bool
+  same_hash : Bool
+} derive(Debug, Eq)
+
+///|
 pub fn normalize_byte(value : Int) -> Int {
   if value < 0 {
     0
@@ -298,4 +305,18 @@ pub fn summarize_content(
 ///|
 pub fn ContentSummary::to_json(self : ContentSummary) -> String {
   "{\"bytes\":\{self.bytes},\"checksum8\":\{self.checksum8},\"hash32\":\{self.hash32},\"chunks\":\{self.chunks},\"duplicate_pairs\":\{self.duplicate_pairs}}"
+}
+
+///|
+pub fn compare_content(left : Array[Int], right : Array[Int]) -> CompareResult {
+  {
+    same_length: left.length() == right.length(),
+    same_checksum: checksum8_value(left) == checksum8_value(right),
+    same_hash: polynomial_hash_value(left) == polynomial_hash_value(right),
+  }
+}
+
+///|
+pub fn CompareResult::is_probable_match(self : CompareResult) -> Bool {
+  self.same_length && self.same_checksum && self.same_hash
 }
