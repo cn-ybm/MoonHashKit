@@ -243,3 +243,30 @@ pub fn chunk_fingerprints(
 pub fn ChunkFingerprint::to_json(self : ChunkFingerprint) -> String {
   "{\"start\":\{self.start},\"length\":\{self.length},\"hash\":\{self.hash}}"
 }
+
+///|
+pub fn has_duplicate_hashes(chunks : Array[ChunkFingerprint]) -> Bool {
+  for i = 0; i < chunks.length(); i = i + 1 {
+    for j = i + 1; j < chunks.length(); j = j + 1 {
+      if chunks[i].hash == chunks[j].hash &&
+        chunks[i].length == chunks[j].length {
+        return true
+      }
+    }
+  }
+  false
+}
+
+///|
+pub fn duplicate_hash_count(chunks : Array[ChunkFingerprint]) -> Int {
+  let mut count = 0
+  for i = 0; i < chunks.length(); i = i + 1 {
+    for j = i + 1; j < chunks.length(); j = j + 1 {
+      if chunks[i].hash == chunks[j].hash &&
+        chunks[i].length == chunks[j].length {
+        count = count + 1
+      }
+    }
+  }
+  count
+}

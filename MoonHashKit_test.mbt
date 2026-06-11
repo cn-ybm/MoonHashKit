@@ -59,3 +59,15 @@ test "chunk fingerprints keep offsets and lengths" {
   assert_eq(chunks[2].length, 1)
   assert_true(chunks[0].to_json().contains("\"start\":0"))
 }
+
+///|
+test "duplicate hash helpers detect repeated chunks" {
+  let chunks = @MoonHashKit.chunk_fingerprints([1, 2, 1, 2, 3, 4], 2)
+  assert_true(@MoonHashKit.has_duplicate_hashes(chunks))
+  assert_eq(@MoonHashKit.duplicate_hash_count(chunks), 1)
+  assert_false(
+    @MoonHashKit.has_duplicate_hashes(
+      @MoonHashKit.chunk_fingerprints([1, 2, 3, 4], 2),
+    ),
+  )
+}
