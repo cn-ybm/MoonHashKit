@@ -13,6 +13,13 @@ pub(all) struct Hash32 {
 } derive(Debug, Eq)
 
 ///|
+pub(all) struct ChunkFingerprint {
+  start : Int
+  length : Int
+  hash : Int
+} derive(Debug, Eq)
+
+///|
 pub fn normalize_byte(value : Int) -> Int {
   if value < 0 {
     0
@@ -203,4 +210,36 @@ pub fn window_hashes(
 ///|
 pub fn ascii_window_hashes(text : String, window_size : Int) -> Array[Hash32] {
   window_hashes(ascii_bytes(text), window_size)
+}
+
+///|
+pub fn chunk_fingerprints(
+  bytes : Array[Int],
+  chunk_size : Int,
+) -> Array[ChunkFingerprint] {
+  let result : Array[ChunkFingerprint] = []
+  if chunk_size <= 0 {
+    return result
+  }
+  let mut start = 0
+  while start < bytes.length() {
+    let chunk : Array[Int] = []
+    let mut offset = 0
+    while offset < chunk_size && start + offset < bytes.length() {
+      chunk.push(bytes[start + offset])
+      offset = offset + 1
+    }
+    result.push({
+      start,
+      length: chunk.length(),
+      hash: polynomial_hash_value(chunk),
+    })
+    start = start + chunk_size
+  }
+  result
+}
+
+///|
+pub fn ChunkFingerprint::to_json(self : ChunkFingerprint) -> String {
+  "{\"start\":\{self.start},\"length\":\{self.length},\"hash\":\{self.hash}}"
 }

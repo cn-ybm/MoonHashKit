@@ -49,3 +49,13 @@ test "rolling window hashes cover fixed size slices" {
   )
   assert_eq(@MoonHashKit.ascii_window_hashes("abcd", 3).length(), 2)
 }
+
+///|
+test "chunk fingerprints keep offsets and lengths" {
+  let chunks = @MoonHashKit.chunk_fingerprints([10, 20, 30, 40, 50], 2)
+  assert_eq(chunks.length(), 3)
+  assert_eq(chunks[0].start, 0)
+  assert_eq(chunks[1].start, 2)
+  assert_eq(chunks[2].length, 1)
+  assert_true(chunks[0].to_json().contains("\"start\":0"))
+}
