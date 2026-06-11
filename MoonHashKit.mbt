@@ -178,3 +178,29 @@ pub fn ascii_bytes(text : String) -> Array[Int] {
 pub fn hash_ascii(text : String) -> Hash32 {
   polynomial_hash(ascii_bytes(text))
 }
+
+///|
+pub fn window_hashes(
+  bytes : Array[Int],
+  window_size : Int,
+  base? : Int = 257,
+  modulo? : Int = 1000000007,
+) -> Array[Hash32] {
+  let result : Array[Hash32] = []
+  if window_size <= 0 || bytes.length() < window_size {
+    return result
+  }
+  for start = 0; start + window_size <= bytes.length(); start = start + 1 {
+    let window : Array[Int] = []
+    for offset = 0; offset < window_size; offset = offset + 1 {
+      window.push(bytes[start + offset])
+    }
+    result.push(polynomial_hash(window, base~, modulo~))
+  }
+  result
+}
+
+///|
+pub fn ascii_window_hashes(text : String, window_size : Int) -> Array[Hash32] {
+  window_hashes(ascii_bytes(text), window_size)
+}

@@ -37,3 +37,15 @@ test "ascii text converts into byte fingerprints" {
   assert_eq(@MoonHashKit.ascii_code('!'), 63)
   assert_eq(@MoonHashKit.hash_ascii("Moon-1").bytes, 6)
 }
+
+///|
+test "rolling window hashes cover fixed size slices" {
+  let hashes = @MoonHashKit.window_hashes([1, 2, 3, 4], 2, base=31, modulo=1009)
+  assert_eq(hashes.length(), 3)
+  assert_eq(hashes[0].bytes, 2)
+  assert_eq(
+    hashes[0].value,
+    @MoonHashKit.polynomial_hash_value([1, 2], base=31, modulo=1009),
+  )
+  assert_eq(@MoonHashKit.ascii_window_hashes("abcd", 3).length(), 2)
+}
