@@ -27,3 +27,13 @@ test "polynomial hash is deterministic and configurable" {
   assert_eq(hash.algorithm, "poly32")
   assert_true(hash.to_json().contains("\"algorithm\":\"poly32\""))
 }
+
+///|
+test "ascii text converts into byte fingerprints" {
+  let bytes = @MoonHashKit.ascii_bytes("Moon-1")
+  assert_eq(bytes.length(), 6)
+  assert_eq(bytes[0], 77)
+  assert_eq(bytes[5], 49)
+  assert_eq(@MoonHashKit.ascii_code('!'), 63)
+  assert_eq(@MoonHashKit.hash_ascii("Moon-1").bytes, 6)
+}
