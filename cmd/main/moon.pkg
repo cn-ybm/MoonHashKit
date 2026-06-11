@@ -1,6 +1,6 @@
-// import {
-//   "placeholder/MoonHashKit" @lib,
-// }
+import {
+  "cn-ybm/MoonHashKit" @hash,
+}
 
 options(
   "is-main": true,
