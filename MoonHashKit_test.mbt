@@ -73,6 +73,33 @@ test "duplicate hash helpers detect repeated chunks" {
 }
 
 ///|
+test "hash index groups repeated chunk fingerprints" {
+  let index = @MoonHashKit.build_hash_index([1, 2, 1, 2, 3, 4], 2)
+  assert_eq(index.chunk_size, 2)
+  assert_eq(index.total_chunks(), 3)
+  assert_eq(index.bucket_count(), 2)
+  assert_eq(index.duplicate_group_count(), 1)
+  assert_true(index.to_json().contains("\"duplicate_groups\":1"))
+  let groups = index.duplicate_groups()
+  assert_eq(groups.length(), 1)
+  assert_eq(groups[0].occurrences, 2)
+  assert_eq(groups[0].first_start, 0)
+  assert_true(groups[0].to_json().contains("\"occurrences\":2"))
+}
+
+///|
+test "hash index exposes candidate starts for matching chunks" {
+  let chunks = @MoonHashKit.chunk_fingerprints([7, 8, 7, 8, 9, 9], 2)
+  let index = @MoonHashKit.build_hash_index([7, 8, 7, 8, 9, 9], 2)
+  let starts = index.candidate_starts(chunks[0].hash, chunks[0].length)
+  assert_eq(starts.length(), 2)
+  assert_eq(starts[0], 0)
+  assert_eq(starts[1], 2)
+  assert_eq(index.candidate_starts(404, 2).length(), 0)
+  assert_true(index.buckets[0].to_json().contains("\"occurrences\":2"))
+}
+
+///|
 test "content summary combines checksum hash and chunks" {
   let summary = @MoonHashKit.summarize_content([1, 2, 1, 2], chunk_size=2)
   assert_eq(summary.bytes, 4)

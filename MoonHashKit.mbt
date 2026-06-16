@@ -20,6 +20,27 @@ pub(all) struct ChunkFingerprint {
 } derive(Debug, Eq)
 
 ///|
+pub(all) struct FingerprintBucket {
+  hash : Int
+  length : Int
+  starts : Array[Int]
+} derive(Debug)
+
+///|
+pub(all) struct DuplicateGroup {
+  hash : Int
+  length : Int
+  occurrences : Int
+  first_start : Int
+} derive(Debug, Eq)
+
+///|
+pub(all) struct HashIndex {
+  chunk_size : Int
+  buckets : Array[FingerprintBucket]
+} derive(Debug)
+
+///|
 pub(all) struct ContentSummary {
   bytes : Int
   checksum8 : Int
@@ -258,6 +279,129 @@ pub fn chunk_fingerprints(
 ///|
 pub fn ChunkFingerprint::to_json(self : ChunkFingerprint) -> String {
   "{\"start\":\{self.start},\"length\":\{self.length},\"hash\":\{self.hash}}"
+}
+
+///|
+pub fn FingerprintBucket::new(chunk : ChunkFingerprint) -> FingerprintBucket {
+  { hash: chunk.hash, length: chunk.length, starts: [chunk.start] }
+}
+
+///|
+pub fn FingerprintBucket::add_start(
+  self : FingerprintBucket,
+  start : Int,
+) -> Unit {
+  self.starts.push(start)
+}
+
+///|
+pub fn FingerprintBucket::occurrences(self : FingerprintBucket) -> Int {
+  self.starts.length()
+}
+
+///|
+pub fn FingerprintBucket::to_json(self : FingerprintBucket) -> String {
+  "{\"hash\":\{self.hash},\"length\":\{self.length},\"occurrences\":\{self.occurrences()}}"
+}
+
+///|
+pub fn DuplicateGroup::to_json(self : DuplicateGroup) -> String {
+  "{\"hash\":\{self.hash},\"length\":\{self.length},\"occurrences\":\{self.occurrences},\"first_start\":\{self.first_start}}"
+}
+
+///|
+pub fn HashIndex::new(chunk_size : Int) -> HashIndex {
+  { chunk_size, buckets: [] }
+}
+
+///|
+fn HashIndex::find_bucket(self : HashIndex, hash : Int, length : Int) -> Int {
+  for i = 0; i < self.buckets.length(); i = i + 1 {
+    if self.buckets[i].hash == hash && self.buckets[i].length == length {
+      return i
+    }
+  }
+  -1
+}
+
+///|
+pub fn HashIndex::add_chunk(self : HashIndex, chunk : ChunkFingerprint) -> Unit {
+  let index = self.find_bucket(chunk.hash, chunk.length)
+  if index < 0 {
+    self.buckets.push(FingerprintBucket::new(chunk))
+  } else {
+    self.buckets[index].add_start(chunk.start)
+  }
+}
+
+///|
+pub fn build_hash_index(bytes : Array[Int], chunk_size : Int) -> HashIndex {
+  let index = HashIndex::new(chunk_size)
+  let chunks = chunk_fingerprints(bytes, chunk_size)
+  for chunk in chunks {
+    index.add_chunk(chunk)
+  }
+  index
+}
+
+///|
+pub fn HashIndex::bucket_count(self : HashIndex) -> Int {
+  self.buckets.length()
+}
+
+///|
+pub fn HashIndex::total_chunks(self : HashIndex) -> Int {
+  let mut total = 0
+  for bucket in self.buckets {
+    total = total + bucket.occurrences()
+  }
+  total
+}
+
+///|
+pub fn HashIndex::duplicate_group_count(self : HashIndex) -> Int {
+  let mut count = 0
+  for bucket in self.buckets {
+    if bucket.occurrences() > 1 {
+      count = count + 1
+    }
+  }
+  count
+}
+
+///|
+pub fn HashIndex::duplicate_groups(self : HashIndex) -> Array[DuplicateGroup] {
+  let groups : Array[DuplicateGroup] = []
+  for bucket in self.buckets {
+    if bucket.occurrences() > 1 {
+      groups.push({
+        hash: bucket.hash,
+        length: bucket.length,
+        occurrences: bucket.occurrences(),
+        first_start: bucket.starts[0],
+      })
+    }
+  }
+  groups
+}
+
+///|
+pub fn HashIndex::candidate_starts(
+  self : HashIndex,
+  hash : Int,
+  length : Int,
+) -> Array[Int] {
+  let index = self.find_bucket(hash, length)
+  if index < 0 {
+    []
+  } else {
+    self.buckets[index].starts
+  }
+}
+
+///|
+pub fn HashIndex::to_json(self : HashIndex) -> String {
+  "{\"chunk_size\":\{self.chunk_size},\"buckets\":\{self.bucket_count()},\"chunks\":\{self.total_chunks()},\"duplicate_groups\":\{self.duplicate_group_count()}}"
 }
 
 ///|

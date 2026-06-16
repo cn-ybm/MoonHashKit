@@ -9,6 +9,8 @@
 - 实现字节校验和、多项式哈希、ASCII 文本指纹和滚动窗口指纹。
 - 实现内容分片、重复分片检测、内容摘要和内容比较。
 - 建立 CLI、CI、Issue 模板、PR 模板和变更记录。
+- 补充与 `gmlewis/hash@0.20.9`、`gmlewis/moonbit-hash` 的差异说明。
+- 增加 HashIndex 与 DuplicateGroup，强化内容索引和去重方向。
 
 ## 建议创建的工单
 
@@ -16,6 +18,7 @@
 - `feature: 增加 Rabin-Karp 搜索示例`
 - `bench: 增加分片大小性能基准`
 - `docs: 增加缓存键和内容去重示例`
+- `example: 增加同步前内容指纹预检示例`
 
 ## 建议维护节奏
 

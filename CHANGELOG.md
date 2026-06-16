@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 - 2026-06-16
+
+- 补充与 `gmlewis/hash@0.20.9` 和 `gmlewis/moonbit-hash` 的关系说明。
+- 将项目定位进一步明确为内容指纹、分块索引与轻量去重基础库。
+- 增加 `FingerprintBucket`、`HashIndex` 和 `DuplicateGroup`，支持按分块指纹聚合候选位置。
+- 更新 CLI 演示和测试，覆盖哈希索引、重复块分组和候选位置查询。
+
 ## 0.1.0 - 2026-06-11
 
 - 初始化 MoonHashKit 项目结构和元信息。
