@@ -1,0 +1,136 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cn-ybm/MoonHashKit"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn ascii_bytes(String) -> Array[Int]
+
+pub fn ascii_code(Char) -> Int
+
+pub fn ascii_window_hashes(String, Int) -> Array[Hash32]
+
+pub fn build_hash_index(Array[Int], Int) -> HashIndex
+
+pub fn checksum8(Array[Int]) -> Checksum
+
+pub fn checksum8_value(Array[Int]) -> Int
+
+pub fn chunk_fingerprints(Array[Int], Int) -> Array[ChunkFingerprint]
+
+pub fn compare_content(Array[Int], Array[Int]) -> CompareResult
+
+pub fn content_defined_chunks(Array[Int], CdcConfig) -> Array[ChunkFingerprint]
+
+pub fn duplicate_hash_count(Array[ChunkFingerprint]) -> Int
+
+pub fn has_duplicate_hashes(Array[ChunkFingerprint]) -> Bool
+
+pub fn hash_ascii(String) -> Hash32
+
+pub fn normalize_byte(Int) -> Int
+
+pub fn polynomial_hash(Array[Int], base? : Int, modulo? : Int) -> Hash32
+
+pub fn polynomial_hash_value(Array[Int], base? : Int, modulo? : Int) -> Int
+
+pub fn summarize_cdc(Array[ChunkFingerprint]) -> CdcSummary
+
+pub fn summarize_content(Array[Int], chunk_size? : Int) -> ContentSummary
+
+pub fn window_hashes(Array[Int], Int, base? : Int, modulo? : Int) -> Array[Hash32]
+
+// Errors
+
+// Types and methods
+pub(all) struct CdcConfig {
+  min_size : Int
+  average_size : Int
+  max_size : Int
+  window_size : Int
+} derive(Eq, @debug.Debug)
+pub fn CdcConfig::new(Int, Int, Int, Int) -> Self
+
+pub(all) struct CdcSummary {
+  bytes : Int
+  chunks : Int
+  min_chunk : Int
+  max_chunk : Int
+  average_chunk : Double
+} derive(@debug.Debug)
+pub fn CdcSummary::to_json(Self) -> String
+
+pub(all) struct Checksum {
+  algorithm : String
+  value : Int
+  bytes : Int
+} derive(Eq, @debug.Debug)
+pub fn Checksum::to_json(Self) -> String
+
+pub(all) struct ChunkFingerprint {
+  start : Int
+  length : Int
+  hash : Int
+} derive(Eq, @debug.Debug)
+pub fn ChunkFingerprint::to_json(Self) -> String
+
+pub(all) struct CompareResult {
+  same_length : Bool
+  same_checksum : Bool
+  same_hash : Bool
+} derive(Eq, @debug.Debug)
+pub fn CompareResult::is_probable_match(Self) -> Bool
+
+pub(all) struct ContentSummary {
+  bytes : Int
+  checksum8 : Int
+  hash32 : Int
+  chunks : Int
+  duplicate_pairs : Int
+} derive(Eq, @debug.Debug)
+pub fn ContentSummary::to_json(Self) -> String
+
+pub(all) struct DuplicateGroup {
+  hash : Int
+  length : Int
+  occurrences : Int
+  first_start : Int
+} derive(Eq, @debug.Debug)
+pub fn DuplicateGroup::to_json(Self) -> String
+
+pub(all) struct FingerprintBucket {
+  hash : Int
+  length : Int
+  starts : Array[Int]
+} derive(@debug.Debug)
+pub fn FingerprintBucket::add_start(Self, Int) -> Unit
+pub fn FingerprintBucket::new(ChunkFingerprint) -> Self
+pub fn FingerprintBucket::occurrences(Self) -> Int
+pub fn FingerprintBucket::to_json(Self) -> String
+
+pub(all) struct Hash32 {
+  algorithm : String
+  value : Int
+  bytes : Int
+} derive(Eq, @debug.Debug)
+pub fn Hash32::to_json(Self) -> String
+
+pub(all) struct HashIndex {
+  chunk_size : Int
+  buckets : Array[FingerprintBucket]
+} derive(@debug.Debug)
+pub fn HashIndex::add_chunk(Self, ChunkFingerprint) -> Unit
+pub fn HashIndex::bucket_count(Self) -> Int
+pub fn HashIndex::candidate_starts(Self, Int, Int) -> Array[Int]
+pub fn HashIndex::duplicate_group_count(Self) -> Int
+pub fn HashIndex::duplicate_groups(Self) -> Array[DuplicateGroup]
+pub fn HashIndex::new(Int) -> Self
+pub fn HashIndex::to_json(Self) -> String
+pub fn HashIndex::total_chunks(Self) -> Int
+
+// Type aliases
+
+// Traits
+

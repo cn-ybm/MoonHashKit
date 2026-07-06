@@ -11,7 +11,7 @@
 
 name = "cn-ybm/MoonHashKit"
 
-version = "0.1.0"
+version = "0.2.0"
 
 readme = "README.mbt.md"
 
@@ -19,6 +19,6 @@ repository = "https://github.com/cn-ybm/MoonHashKit"
 
 license = "Apache-2.0"
 
-keywords = [ "hash", "checksum", "fingerprint", "rolling", "dedupe" ]
+keywords = [ "hash", "rolling", "content-defined-chunking", "dedupe", "sync" ]
 
-description = "A MoonBit deterministic hashing, checksum, and rolling fingerprint toolkit."
+description = "Content-defined chunking, rolling fingerprints, and deduplication for MoonBit."

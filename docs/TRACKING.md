@@ -1,27 +1,11 @@
-# MoonHashKit 公开开发追踪
+# 公开开发跟踪
 
-本文件用于记录比赛阶段的公开开发线索，便于后续在 GitHub / GitLink 上对应提交、工单和合并请求。
+MoonHashKit 通过公开提交、Issue、Pull Request、CHANGELOG、路线图和 CI 保持可追踪。
 
-## 已完成
+当前里程碑：
 
-- 初始化 MoonBit 包结构和项目元信息。
-- 建立 Checksum、Hash32、ChunkFingerprint、ContentSummary、CompareResult 模型。
-- 实现字节校验和、多项式哈希、ASCII 文本指纹和滚动窗口指纹。
-- 实现内容分片、重复分片检测、内容摘要和内容比较。
-- 建立 CLI、CI、Issue 模板、PR 模板和变更记录。
-- 补充与 `gmlewis/hash@0.20.9`、`gmlewis/moonbit-hash` 的差异说明。
-- 增加 HashIndex 与 DuplicateGroup，强化内容索引和去重方向。
+1. `0.1.x`：固定分块、摘要、重复组和线性索引。
+2. `0.2.0`：O(n) 滚动哈希、内容定义分块和编辑后复用证据。
+3. `0.3.0`：同步差异计划与可插拔指纹接口。
 
-## 建议创建的工单
-
-- `feature: 增加 Adler-32 风格校验和`
-- `feature: 增加 Rabin-Karp 搜索示例`
-- `bench: 增加分片大小性能基准`
-- `docs: 增加缓存键和内容去重示例`
-- `example: 增加同步前内容指纹预检示例`
-
-## 建议维护节奏
-
-- 每次新增公开 API 后同步补测试。
-- 每个阶段至少更新一次 `CHANGELOG.md`。
-- 比赛报名或阶段检查前，手动同步 GitHub 与 GitLink。
+新增算法必须包含复杂度、确定性测试、社区边界和公开 API 元数据。

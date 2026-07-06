@@ -1,5 +1,5 @@
 # MoonHashKit
 
-MoonHashKit 是面向 MoonBit 的确定性哈希、校验和与滚动指纹基础库。
+MoonBit 内容定义分块、滚动指纹与轻量去重基础库。
 
-完整说明见 [README.mbt.md](README.mbt.md)。
+完整文档见 [README.mbt.md](README.mbt.md)。

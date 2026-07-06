@@ -1,19 +1,22 @@
-# Content Summary Example
+# Content Fingerprint Example
 
-目标：对 ASCII 文本生成内容摘要，并计算滚动窗口指纹。
+固定分块适合内容位置稳定的场景：
 
-```moonbit nocheck
-let bytes = @MoonHashKit.ascii_bytes("moonbit cache key")
-let summary = @MoonHashKit.summarize_content(bytes, chunk_size=4)
-let windows = @MoonHashKit.window_hashes(bytes, 4)
+```moonbit
+let bytes = ascii_bytes("moonbit cache key")
+let summary = summarize_content(bytes, chunk_size=4)
+let windows = window_hashes(bytes, 4)
 
 println(summary.to_json())
 println(windows.length())
 ```
 
-示例输出：
+增量同步和备份建议使用内容定义分块：
 
-```text
-{"bytes":17,"checksum8":117,"hash32":434636422,"chunks":5,"duplicate_pairs":0}
-14
+```moonbit
+let config = CdcConfig::new(128, 256, 512, 32)
+let chunks = content_defined_chunks(bytes, config)
+println(summarize_cdc(chunks).to_json())
 ```
+
+所有指纹均为非密码学用途。重要数据仍需使用强哈希验证候选匹配。
