@@ -106,11 +106,34 @@ pub fn polynomial_hash_value(
   modulo? : Int = 1000000007,
 ) -> Int {
   let m = normalize_modulo(modulo)
-  let mut value = 0
+  let normalized_base = normalize_base(base, m)
+  let mut value = 0L
+  let m64 = m.to_int64()
   for byte in bytes {
-    value = (value * base + normalize_byte(byte) + 1) % m
+    value = (
+      value * normalized_base.to_int64() +
+      (normalize_byte(byte) + 1).to_int64()
+    ) % m64
   }
-  value
+  value.to_int()
+}
+
+///|
+fn normalize_base(base : Int, modulo : Int) -> Int {
+  let positive = if base < 0 { -base } else { base }
+  let reduced = positive % modulo
+  if reduced < 2 { 257 % modulo } else { reduced }
+}
+
+///|
+fn modular_power(base : Int, exponent : Int, modulo : Int) -> Int {
+  let mut result = 1L
+  let factor = base.to_int64()
+  let m = modulo.to_int64()
+  for _i = 0; _i < exponent; _i = _i + 1 {
+    result = result * factor % m
+  }
+  result.to_int()
 }
 
 ///|
@@ -234,12 +257,34 @@ pub fn window_hashes(
   if window_size <= 0 || bytes.length() < window_size {
     return result
   }
-  for start = 0; start + window_size <= bytes.length(); start = start + 1 {
-    let window : Array[Int] = []
-    for offset = 0; offset < window_size; offset = offset + 1 {
-      window.push(bytes[start + offset])
-    }
-    result.push(polynomial_hash(window, base~, modulo~))
+  let m = normalize_modulo(modulo)
+  let normalized_base = normalize_base(base, m)
+  let highest = modular_power(normalized_base, window_size - 1, m)
+  let first : Array[Int] = []
+  for i = 0; i < window_size; i = i + 1 {
+    first.push(bytes[i])
+  }
+  let mut value = polynomial_hash_value(
+    first,
+    base=normalized_base,
+    modulo=m,
+  )
+  result.push({ algorithm: "poly32-window", value, bytes: window_size })
+  for start = 1; start + window_size <= bytes.length(); start = start + 1 {
+    let removed = normalize_byte(bytes[start - 1]) + 1
+    let added = normalize_byte(bytes[start + window_size - 1]) + 1
+    let without_old = (
+      value.to_int64() -
+      removed.to_int64() * highest.to_int64() % m.to_int64() +
+      m.to_int64()
+    ) % m.to_int64()
+    value = (
+      (
+        without_old * normalized_base.to_int64() + added.to_int64()
+      ) %
+      m.to_int64()
+    ).to_int()
+    result.push({ algorithm: "poly32-window", value, bytes: window_size })
   }
   result
 }
