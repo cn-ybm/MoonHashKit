@@ -14,6 +14,10 @@ pub fn ascii_window_hashes(String, Int) -> Array[Hash32]
 
 pub fn build_hash_index(Array[Int], Int) -> HashIndex
 
+pub fn byte_ranges_equal(Array[Int], Int, Array[Int], Int, Int) -> Bool
+
+pub fn cdc_chunk_manifest(Array[Int], CdcConfig) -> ChunkManifest
+
 pub fn checksum8(Array[Int]) -> Checksum
 
 pub fn checksum8_value(Array[Int]) -> Int
@@ -24,11 +28,17 @@ pub fn compare_content(Array[Int], Array[Int]) -> CompareResult
 
 pub fn content_defined_chunks(Array[Int], CdcConfig) -> Array[ChunkFingerprint]
 
+pub fn dual_fingerprint(Array[Int]) -> DualFingerprint
+
 pub fn duplicate_hash_count(Array[ChunkFingerprint]) -> Int
+
+pub fn fixed_chunk_manifest(Array[Int], Int) -> ChunkManifest
 
 pub fn has_duplicate_hashes(Array[ChunkFingerprint]) -> Bool
 
 pub fn hash_ascii(String) -> Hash32
+
+pub fn missing_fixed_chunks(Array[Int], Array[Int], Int) -> Array[ChunkFingerprint]
 
 pub fn normalize_byte(Int) -> Int
 
@@ -39,6 +49,10 @@ pub fn polynomial_hash_value(Array[Int], base? : Int, modulo? : Int) -> Int
 pub fn summarize_cdc(Array[ChunkFingerprint]) -> CdcSummary
 
 pub fn summarize_content(Array[Int], chunk_size? : Int) -> ContentSummary
+
+pub fn verified_chunk_matches(Array[Int], Array[ChunkFingerprint], Array[Int], Array[ChunkFingerprint]) -> Array[VerifiedChunkMatch]
+
+pub fn verified_fixed_chunk_matches(Array[Int], Array[Int], Int) -> Array[VerifiedChunkMatch]
 
 pub fn window_hashes(Array[Int], Int, base? : Int, modulo? : Int) -> Array[Hash32]
 
@@ -52,6 +66,20 @@ pub(all) struct CdcConfig {
   window_size : Int
 } derive(Eq, @debug.Debug)
 pub fn CdcConfig::new(Int, Int, Int, Int) -> Self
+
+pub(all) struct CdcStream {
+  config : CdcConfig
+  pending : Array[Int]
+  ring : Array[Int]
+  mut ring_start : Int
+  mut rolling_value : Int
+  mut next_start : Int
+  highest_power : Int
+} derive(@debug.Debug)
+pub fn CdcStream::finish(Self) -> Array[ChunkFingerprint]
+pub fn CdcStream::new(CdcConfig) -> Self
+pub fn CdcStream::pending_bytes(Self) -> Int
+pub fn CdcStream::push(Self, Array[Int]) -> Array[ChunkFingerprint]
 
 pub(all) struct CdcSummary {
   bytes : Int
@@ -76,6 +104,13 @@ pub(all) struct ChunkFingerprint {
 } derive(Eq, @debug.Debug)
 pub fn ChunkFingerprint::to_json(Self) -> String
 
+pub(all) struct ChunkManifest {
+  bytes : Int
+  entries : Array[ManifestEntry]
+} derive(@debug.Debug)
+pub fn ChunkManifest::entry_count(Self) -> Int
+pub fn ChunkManifest::to_json(Self) -> String
+
 pub(all) struct CompareResult {
   same_length : Bool
   same_checksum : Bool
@@ -91,6 +126,13 @@ pub(all) struct ContentSummary {
   duplicate_pairs : Int
 } derive(Eq, @debug.Debug)
 pub fn ContentSummary::to_json(Self) -> String
+
+pub(all) struct DualFingerprint {
+  primary : Int
+  secondary : Int
+  bytes : Int
+} derive(Eq, @debug.Debug)
+pub fn DualFingerprint::to_json(Self) -> String
 
 pub(all) struct DuplicateGroup {
   hash : Int
@@ -129,6 +171,19 @@ pub fn HashIndex::duplicate_groups(Self) -> Array[DuplicateGroup]
 pub fn HashIndex::new(Int) -> Self
 pub fn HashIndex::to_json(Self) -> String
 pub fn HashIndex::total_chunks(Self) -> Int
+
+pub(all) struct ManifestEntry {
+  start : Int
+  length : Int
+  fingerprint : DualFingerprint
+} derive(@debug.Debug)
+
+pub(all) struct VerifiedChunkMatch {
+  left_start : Int
+  right_start : Int
+  length : Int
+} derive(Eq, @debug.Debug)
+pub fn VerifiedChunkMatch::to_json(Self) -> String
 
 // Type aliases
 

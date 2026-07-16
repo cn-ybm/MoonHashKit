@@ -7,6 +7,33 @@ on:
     branches: [main]
 
 jobs:
+  quality:
+    name: Format, API, and warning-free gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup MoonBit
+        uses: hustcer/setup-moonbit@v1
+
+      # `--deny-warn` is not accepted by the current `moon fmt` / `moon info`
+      # commands. These are their official executable equivalents; check and
+      # test remain explicitly warning-free.
+      - name: Check formatting
+        run: moon fmt --check
+
+      - name: Check without warnings
+        run: moon check --deny-warn --target all
+
+      - name: Verify generated public API
+        run: |
+          moon info
+          git diff --exit-code -- '*.mbti'
+
+      - name: Test without warnings
+        run: moon test --deny-warn --target all
+
   moonbit:
     runs-on: ubuntu-latest
     strategy:
@@ -21,10 +48,10 @@ jobs:
         uses: hustcer/setup-moonbit@v1
 
       - name: Check
-        run: moon check --target ${{ matrix.target }}
+        run: moon check --deny-warn --target ${{ matrix.target }}
 
       - name: Run tests
-        run: moon test --target ${{ matrix.target }}
+        run: moon test --deny-warn --target ${{ matrix.target }}
 
       - name: Run CLI demo
         if: matrix.target == 'native'

@@ -1,18 +1,11 @@
 ///|
 fn matching_chunks(
+  left_bytes : Array[Int],
   left : Array[@hash.ChunkFingerprint],
+  right_bytes : Array[Int],
   right : Array[@hash.ChunkFingerprint],
 ) -> Int {
-  let mut matches = 0
-  for a in left {
-    for b in right {
-      if a.length == b.length && a.hash == b.hash {
-        matches = matches + 1
-        break
-      }
-    }
-  }
-  matches
+  @hash.verified_chunk_matches(left_bytes, left, right_bytes, right).length()
 }
 
 ///|
@@ -35,9 +28,12 @@ fn main {
   let cdc_edited = @hash.content_defined_chunks(edited, config)
   println("strategy,original_chunks,edited_chunks,reused_chunks")
   println(
-    "fixed-256,\{fixed_original.length()},\{fixed_edited.length()},\{matching_chunks(fixed_original, fixed_edited)}",
+    "fixed-256,\{fixed_original.length()},\{fixed_edited.length()},\{matching_chunks(original, fixed_original, edited, fixed_edited)}",
   )
   println(
-    "cdc-128-256-512,\{cdc_original.length()},\{cdc_edited.length()},\{matching_chunks(cdc_original, cdc_edited)}",
+    "cdc-128-256-512,\{cdc_original.length()},\{cdc_edited.length()},\{matching_chunks(original, cdc_original, edited, cdc_edited)}",
+  )
+  println(
+    "fixed_missing_from_edited=\{@hash.missing_fixed_chunks(original, edited, 256).length()}",
   )
 }

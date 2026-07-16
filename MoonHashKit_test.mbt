@@ -117,3 +117,83 @@ test "content comparison combines length checksum and hash" {
   assert_false(different.is_probable_match())
   assert_true(different.same_length)
 }
+
+///|
+test "range validation rejects invalid ranges and accepts normalized bytes" {
+  assert_true(@MoonHashKit.byte_ranges_equal([1, 2, 3], 1, [9, 2, 8], 1, 1))
+  assert_true(@MoonHashKit.byte_ranges_equal([-2], 0, [0], 0, 1))
+  assert_false(@MoonHashKit.byte_ranges_equal([1, 2], 1, [2], 0, 2))
+  assert_false(@MoonHashKit.byte_ranges_equal([1], -1, [1], 0, 1))
+}
+
+///|
+test "verified matching checks content after fingerprint lookup" {
+  let matches = @MoonHashKit.verified_fixed_chunk_matches(
+    [1, 2, 3, 4, 1, 2],
+    [9, 1, 2, 7, 3, 4, 1, 2],
+    2,
+  )
+  assert_eq(matches.length(), 3)
+  assert_eq(matches[0].left_start, 0)
+  assert_eq(matches[0].right_start, 6)
+  assert_eq(matches[0].length, 2)
+  assert_eq(matches[1].left_start, 2)
+  assert_eq(matches[1].right_start, 4)
+  assert_eq(matches[1].length, 2)
+  assert_true(matches[2].to_json().contains("\"left_start\":4"))
+  assert_eq(@MoonHashKit.verified_fixed_chunk_matches([1], [1], 0).length(), 0)
+}
+
+///|
+test "dual fingerprints and manifests are deterministic" {
+  let bytes = [1, 2, 3, 4, 5]
+  let dual = @MoonHashKit.dual_fingerprint(bytes)
+  assert_eq(dual.bytes, 5)
+  assert_eq(dual.primary, @MoonHashKit.polynomial_hash_value(bytes))
+  assert_true(dual.to_json().contains("\"secondary\":"))
+  let fixed = @MoonHashKit.fixed_chunk_manifest(bytes, 2)
+  assert_eq(fixed.bytes, 5)
+  assert_eq(fixed.entry_count(), 3)
+  assert_eq(fixed.entries[2].length, 1)
+  assert_true(fixed.to_json().contains("\"entries\":3"))
+  let cdc = @MoonHashKit.cdc_chunk_manifest(
+    bytes,
+    @MoonHashKit.CdcConfig::new(2, 3, 4, 2),
+  )
+  assert_eq(cdc.bytes, 5)
+  assert_true(cdc.entry_count() > 0)
+}
+
+///|
+test "missing chunk plan only contains content absent from destination" {
+  let missing = @MoonHashKit.missing_fixed_chunks(
+    [1, 2, 3, 4, 5, 6],
+    [8, 8, 1, 2, 5, 6],
+    2,
+  )
+  assert_eq(missing.length(), 1)
+  assert_eq(missing[0].start, 2)
+  assert_eq(missing[0].length, 2)
+  assert_eq(@MoonHashKit.missing_fixed_chunks([1], [1], 0).length(), 0)
+}
+
+///|
+test "arbitrary chunk layouts are verified before reuse" {
+  let left = [1, 2, 3, 4]
+  let right = [0, 1, 2, 3, 4]
+  let left_chunks = @MoonHashKit.chunk_fingerprints(left, 2)
+  let right_chunks = @MoonHashKit.chunk_fingerprints(right, 1)
+  assert_eq(
+    @MoonHashKit.verified_chunk_matches(left, left_chunks, right, right_chunks).length(),
+    0,
+  )
+  let right_fixed = @MoonHashKit.chunk_fingerprints([9, 9, 1, 2, 3, 4], 2)
+  let matches = @MoonHashKit.verified_chunk_matches(
+    left,
+    left_chunks,
+    [9, 9, 1, 2, 3, 4],
+    right_fixed,
+  )
+  assert_eq(matches.length(), 2)
+  assert_eq(matches[0].right_start, 2)
+}

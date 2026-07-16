@@ -84,3 +84,56 @@ test "content defined chunking preserves matches after local insertion" {
   assert_true(original.length() > 4)
   assert_true(matching >= original.length() - 3)
 }
+
+///|
+test "streaming CDC matches one-shot chunk boundaries" {
+  let bytes : Array[Int] = []
+  for i = 0; i < 240; i = i + 1 {
+    bytes.push((i * 41 + i / 9) % 251)
+  }
+  let config = @MoonHashKit.CdcConfig::new(12, 24, 48, 8)
+  let expected = @MoonHashKit.content_defined_chunks(bytes, config)
+  let stream = @MoonHashKit.CdcStream::new(config)
+  let actual : Array[@MoonHashKit.ChunkFingerprint] = []
+  let first : Array[Int] = []
+  let second : Array[Int] = []
+  let third : Array[Int] = []
+  for i = 0; i < bytes.length(); i = i + 1 {
+    if i < 31 {
+      first.push(bytes[i])
+    } else if i < 173 {
+      second.push(bytes[i])
+    } else {
+      third.push(bytes[i])
+    }
+  }
+  for chunk in stream.push(first) {
+    actual.push(chunk)
+  }
+  for chunk in stream.push(second) {
+    actual.push(chunk)
+  }
+  for chunk in stream.push(third) {
+    actual.push(chunk)
+  }
+  for chunk in stream.finish() {
+    actual.push(chunk)
+  }
+  assert_eq(stream.pending_bytes(), 0)
+  assert_eq(actual.length(), expected.length())
+  for i = 0; i < expected.length(); i = i + 1 {
+    assert_eq(actual[i].start, expected[i].start)
+    assert_eq(actual[i].length, expected[i].length)
+    assert_eq(actual[i].hash, expected[i].hash)
+  }
+}
+
+///|
+test "stream finish does not emit an empty chunk twice" {
+  let stream = @MoonHashKit.CdcStream::new(
+    @MoonHashKit.CdcConfig::new(4, 8, 16, 4),
+  )
+  assert_eq(stream.push([1, 2, 3]).length(), 0)
+  assert_eq(stream.finish().length(), 1)
+  assert_eq(stream.finish().length(), 0)
+}

@@ -17,6 +17,22 @@ pub(all) struct CdcSummary {
 } derive(Debug)
 
 ///|
+/// Stateful finite-window CDC processor for streaming or batched input.
+///
+/// The rolling window remains continuous across emitted chunks, matching the
+/// boundary semantics of `content_defined_chunks` while avoiding the need to
+/// retain the complete input in memory.
+pub(all) struct CdcStream {
+  config : CdcConfig
+  pending : Array[Int]
+  ring : Array[Int]
+  mut ring_start : Int
+  mut rolling_value : Int
+  mut next_start : Int
+  highest_power : Int
+} derive(Debug)
+
+///|
 pub fn CdcConfig::new(
   min_size : Int,
   average_size : Int,
@@ -32,6 +48,98 @@ pub fn CdcConfig::new(
     max_size: safe_max,
     window_size: max_int(1, min_int(window_size, safe_min)),
   }
+}
+
+///|
+pub fn CdcStream::new(config : CdcConfig) -> CdcStream {
+  let highest_power = modular_power(257, config.window_size - 1, 1000000007)
+  {
+    config,
+    pending: [],
+    ring: [],
+    ring_start: 0,
+    rolling_value: 0,
+    next_start: 0,
+    highest_power,
+  }
+}
+
+///|
+fn CdcStream::push_byte(self : CdcStream, byte : Int) -> Unit {
+  let normalized = normalize_byte(byte)
+  self.pending.push(normalized)
+  if self.ring.length() < self.config.window_size {
+    self.ring.push(normalized)
+    if self.ring.length() == self.config.window_size {
+      self.rolling_value = polynomial_hash_value(self.ring)
+    }
+  } else {
+    let removed = self.ring[self.ring_start] + 1
+    self.ring[self.ring_start] = normalized
+    self.ring_start = (self.ring_start + 1) % self.config.window_size
+    let modulus = 1000000007L
+    let without_old = (
+        self.rolling_value.to_int64() -
+        removed.to_int64() * self.highest_power.to_int64() % modulus +
+        modulus
+      ) %
+      modulus
+    self.rolling_value = ((without_old * 257L + (normalized + 1).to_int64()) %
+    modulus).to_int()
+  }
+}
+
+///|
+fn CdcStream::should_cut(self : CdcStream) -> Bool {
+  let length = self.pending.length()
+  let has_window = self.ring.length() == self.config.window_size
+  let content_boundary = length >= self.config.min_size &&
+    has_window &&
+    self.rolling_value % self.config.average_size == 0
+  content_boundary || length >= self.config.max_size
+}
+
+///|
+fn CdcStream::emit_pending(self : CdcStream) -> ChunkFingerprint {
+  let chunk = {
+    start: self.next_start,
+    length: self.pending.length(),
+    hash: polynomial_hash_value(self.pending),
+  }
+  self.next_start = self.next_start + self.pending.length()
+  self.pending.clear()
+  chunk
+}
+
+///|
+/// Feeds any number of bytes and returns only fully decided chunks.
+pub fn CdcStream::push(
+  self : CdcStream,
+  bytes : Array[Int],
+) -> Array[ChunkFingerprint] {
+  let completed : Array[ChunkFingerprint] = []
+  for byte in bytes {
+    self.push_byte(byte)
+    if self.should_cut() {
+      completed.push(self.emit_pending())
+    }
+  }
+  completed
+}
+
+///|
+/// Finishes a stream and returns its final partial chunk, if present.
+pub fn CdcStream::finish(self : CdcStream) -> Array[ChunkFingerprint] {
+  let completed : Array[ChunkFingerprint] = []
+  if self.pending.length() > 0 {
+    completed.push(self.emit_pending())
+  }
+  completed
+}
+
+///|
+pub fn CdcStream::pending_bytes(self : CdcStream) -> Int {
+  self.pending.length()
 }
 
 ///|
@@ -62,9 +170,7 @@ pub fn content_defined_chunks(
       fingerprint % config.average_size == 0
     let forced_boundary = length >= config.max_size
     if content_boundary || forced_boundary || end == bytes.length() {
-      result.push(
-        fingerprint_range(bytes, start, end),
-      )
+      result.push(fingerprint_range(bytes, start, end))
       start = end
     }
   }
@@ -119,10 +225,18 @@ pub fn CdcSummary::to_json(self : CdcSummary) -> String {
 
 ///|
 fn min_int(a : Int, b : Int) -> Int {
-  if a < b { a } else { b }
+  if a < b {
+    a
+  } else {
+    b
+  }
 }
 
 ///|
 fn max_int(a : Int, b : Int) -> Int {
-  if a > b { a } else { b }
+  if a > b {
+    a
+  } else {
+    b
+  }
 }

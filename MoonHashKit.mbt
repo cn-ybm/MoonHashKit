@@ -57,6 +57,44 @@ pub(all) struct CompareResult {
 } derive(Debug, Eq)
 
 ///|
+/// A content match that has been verified byte-for-byte after fingerprint
+/// lookup. Hash equality alone is deliberately not treated as proof of
+/// equality by this type.
+pub(all) struct VerifiedChunkMatch {
+  left_start : Int
+  right_start : Int
+  length : Int
+} derive(Debug, Eq)
+
+///|
+/// Two independent polynomial fingerprints for a byte sequence.
+///
+/// This reduces accidental candidate collisions during transport planning, but
+/// is still not a cryptographic digest. Use `byte_ranges_equal` before treating
+/// untrusted content as identical.
+pub(all) struct DualFingerprint {
+  primary : Int
+  secondary : Int
+  bytes : Int
+} derive(Debug, Eq)
+
+///|
+/// A serializable entry in a fixed-size or CDC chunk manifest.
+pub(all) struct ManifestEntry {
+  start : Int
+  length : Int
+  fingerprint : DualFingerprint
+} derive(Debug)
+
+///|
+/// A deterministic chunk manifest suitable for backup or synchronization
+/// metadata. It stores offsets and fingerprints, not source bytes.
+pub(all) struct ChunkManifest {
+  bytes : Int
+  entries : Array[ManifestEntry]
+} derive(Debug)
+
+///|
 pub fn normalize_byte(value : Int) -> Int {
   if value < 0 {
     0
@@ -111,9 +149,10 @@ pub fn polynomial_hash_value(
   let m64 = m.to_int64()
   for byte in bytes {
     value = (
-      value * normalized_base.to_int64() +
-      (normalize_byte(byte) + 1).to_int64()
-    ) % m64
+        value * normalized_base.to_int64() +
+        (normalize_byte(byte) + 1).to_int64()
+      ) %
+      m64
   }
   value.to_int()
 }
@@ -122,7 +161,11 @@ pub fn polynomial_hash_value(
 fn normalize_base(base : Int, modulo : Int) -> Int {
   let positive = if base < 0 { -base } else { base }
   let reduced = positive % modulo
-  if reduced < 2 { 257 % modulo } else { reduced }
+  if reduced < 2 {
+    257 % modulo
+  } else {
+    reduced
+  }
 }
 
 ///|
@@ -264,26 +307,19 @@ pub fn window_hashes(
   for i = 0; i < window_size; i = i + 1 {
     first.push(bytes[i])
   }
-  let mut value = polynomial_hash_value(
-    first,
-    base=normalized_base,
-    modulo=m,
-  )
+  let mut value = polynomial_hash_value(first, base=normalized_base, modulo=m)
   result.push({ algorithm: "poly32-window", value, bytes: window_size })
   for start = 1; start + window_size <= bytes.length(); start = start + 1 {
     let removed = normalize_byte(bytes[start - 1]) + 1
     let added = normalize_byte(bytes[start + window_size - 1]) + 1
     let without_old = (
-      value.to_int64() -
-      removed.to_int64() * highest.to_int64() % m.to_int64() +
-      m.to_int64()
-    ) % m.to_int64()
-    value = (
-      (
-        without_old * normalized_base.to_int64() + added.to_int64()
+        value.to_int64() -
+        removed.to_int64() * highest.to_int64() % m.to_int64() +
+        m.to_int64()
       ) %
       m.to_int64()
-    ).to_int()
+    value = ((without_old * normalized_base.to_int64() + added.to_int64()) %
+    m.to_int64()).to_int()
     result.push({ algorithm: "poly32-window", value, bytes: window_size })
   }
   result
@@ -447,6 +483,198 @@ pub fn HashIndex::candidate_starts(
 ///|
 pub fn HashIndex::to_json(self : HashIndex) -> String {
   "{\"chunk_size\":\{self.chunk_size},\"buckets\":\{self.bucket_count()},\"chunks\":\{self.total_chunks()},\"duplicate_groups\":\{self.duplicate_group_count()}}"
+}
+
+///|
+/// Compares two byte ranges without allocating slice arrays.
+///
+/// Inputs are normalized in the same way as the polynomial fingerprint APIs,
+/// so a caller cannot accidentally accept bytes that hash differently from
+/// their verification representation.
+pub fn byte_ranges_equal(
+  left : Array[Int],
+  left_start : Int,
+  right : Array[Int],
+  right_start : Int,
+  length : Int,
+) -> Bool {
+  if left_start < 0 ||
+    right_start < 0 ||
+    length < 0 ||
+    left_start + length > left.length() ||
+    right_start + length > right.length() {
+    return false
+  }
+  for offset = 0; offset < length; offset = offset + 1 {
+    if normalize_byte(left[left_start + offset]) !=
+      normalize_byte(right[right_start + offset]) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Finds equal fixed-size chunks in two contents.
+///
+/// The right-side index narrows the search by fingerprint and length; every
+/// candidate is then checked with `byte_ranges_equal`, avoiding false-positive
+/// deduplication when a non-cryptographic fingerprint collides.
+pub fn verified_fixed_chunk_matches(
+  left : Array[Int],
+  right : Array[Int],
+  chunk_size : Int,
+) -> Array[VerifiedChunkMatch] {
+  let matches : Array[VerifiedChunkMatch] = []
+  if chunk_size <= 0 {
+    return matches
+  }
+  let right_index = build_hash_index(right, chunk_size)
+  for chunk in chunk_fingerprints(left, chunk_size) {
+    for right_start in right_index.candidate_starts(chunk.hash, chunk.length) {
+      if byte_ranges_equal(left, chunk.start, right, right_start, chunk.length) {
+        matches.push({
+          left_start: chunk.start,
+          right_start,
+          length: chunk.length,
+        })
+      }
+    }
+  }
+  matches
+}
+
+///|
+/// Verifies matches between arbitrary chunk layouts, including CDC manifests.
+/// It is intentionally straightforward so callers can apply their own index
+/// strategy when processing very large manifests.
+pub fn verified_chunk_matches(
+  left : Array[Int],
+  left_chunks : Array[ChunkFingerprint],
+  right : Array[Int],
+  right_chunks : Array[ChunkFingerprint],
+) -> Array[VerifiedChunkMatch] {
+  let matches : Array[VerifiedChunkMatch] = []
+  for left_chunk in left_chunks {
+    for right_chunk in right_chunks {
+      if left_chunk.hash == right_chunk.hash &&
+        left_chunk.length == right_chunk.length &&
+        byte_ranges_equal(
+          left,
+          left_chunk.start,
+          right,
+          right_chunk.start,
+          left_chunk.length,
+        ) {
+        matches.push({
+          left_start: left_chunk.start,
+          right_start: right_chunk.start,
+          length: left_chunk.length,
+        })
+      }
+    }
+  }
+  matches
+}
+
+///|
+pub fn VerifiedChunkMatch::to_json(self : VerifiedChunkMatch) -> String {
+  "{\"left_start\":\{self.left_start},\"right_start\":\{self.right_start},\"length\":\{self.length}}"
+}
+
+///|
+pub fn dual_fingerprint(bytes : Array[Int]) -> DualFingerprint {
+  {
+    primary: polynomial_hash_value(bytes, base=257, modulo=1000000007),
+    secondary: polynomial_hash_value(bytes, base=263, modulo=1000000009),
+    bytes: bytes.length(),
+  }
+}
+
+///|
+pub fn DualFingerprint::to_json(self : DualFingerprint) -> String {
+  "{\"primary\":\{self.primary},\"secondary\":\{self.secondary},\"bytes\":\{self.bytes}}"
+}
+
+///|
+fn fingerprint_chunk_range(
+  bytes : Array[Int],
+  chunk : ChunkFingerprint,
+) -> DualFingerprint {
+  let values : Array[Int] = []
+  for offset = 0; offset < chunk.length; offset = offset + 1 {
+    values.push(bytes[chunk.start + offset])
+  }
+  dual_fingerprint(values)
+}
+
+///|
+fn manifest_from_chunks(
+  bytes : Array[Int],
+  chunks : Array[ChunkFingerprint],
+) -> ChunkManifest {
+  let entries : Array[ManifestEntry] = []
+  for chunk in chunks {
+    entries.push({
+      start: chunk.start,
+      length: chunk.length,
+      fingerprint: fingerprint_chunk_range(bytes, chunk),
+    })
+  }
+  { bytes: bytes.length(), entries }
+}
+
+///|
+/// Builds a manifest for fixed-size chunking.
+pub fn fixed_chunk_manifest(
+  bytes : Array[Int],
+  chunk_size : Int,
+) -> ChunkManifest {
+  manifest_from_chunks(bytes, chunk_fingerprints(bytes, chunk_size))
+}
+
+///|
+/// Builds a manifest for content-defined chunks.
+pub fn cdc_chunk_manifest(
+  bytes : Array[Int],
+  config : CdcConfig,
+) -> ChunkManifest {
+  manifest_from_chunks(bytes, content_defined_chunks(bytes, config))
+}
+
+///|
+pub fn ChunkManifest::entry_count(self : ChunkManifest) -> Int {
+  self.entries.length()
+}
+
+///|
+pub fn ChunkManifest::to_json(self : ChunkManifest) -> String {
+  "{\"bytes\":\{self.bytes},\"entries\":\{self.entry_count()}}"
+}
+
+///|
+/// Returns source chunks not present in a destination under byte-for-byte
+/// verification. This is a transport plan, not a copy operation.
+pub fn missing_fixed_chunks(
+  source : Array[Int],
+  destination : Array[Int],
+  chunk_size : Int,
+) -> Array[ChunkFingerprint] {
+  let missing : Array[ChunkFingerprint] = []
+  let matches = verified_fixed_chunk_matches(source, destination, chunk_size)
+  for chunk in chunk_fingerprints(source, chunk_size) {
+    let mut found = false
+    for matched in matches {
+      if matched.left_start == chunk.start && matched.length == chunk.length {
+        found = true
+        break
+      }
+    }
+    if !found {
+      missing.push(chunk)
+    }
+  }
+  missing
 }
 
 ///|
